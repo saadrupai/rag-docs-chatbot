@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Acme Cloud · Help Center (RAG chatbot demo)</title>
+<style>
+  body{margin:0;font-family:Inter,system-ui,-apple-system,Segoe UI,Arial,sans-serif;color:#111827;background:#f9fafb}
+  header{background:#111827;color:#fff;padding:18px 40px;font-weight:700;font-size:20px}
+  header span{color:#a5b4fc}
+  main{max-width:820px;margin:60px auto;padding:0 24px}
+  h1{font-size:44px;line-height:1.1;margin:0 0 16px}
+  p{font-size:18px;color:#4b5563;line-height:1.6}
+  .cards{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-top:36px}
+  .card{background:#fff;border:1px solid #e5e7eb;border-radius:14px;padding:20px}
+  .card b{display:block;margin-bottom:6px}
+  .hint{margin-top:40px;padding:16px 18px;border-radius:12px;background:#eef2ff;color:#3730a3;font-size:15px}
+  @media(max-width:700px){.cards{grid-template-columns:1fr}h1{font-size:32px}}
+</style>
+</head>
+<body>
+<header>Acme Cloud <span>Help Center</span></header>
+<main>
+  <h1>How can we help?</h1>
+  <p>This is a demo website. The chat button in the bottom-right corner is an AI assistant that answers only from Acme's documentation: pricing, refunds, security and setup. It cites its sources and says "I don't know" instead of guessing.</p>
+  <div class="cards">
+    <div class="card"><b>💳 Billing</b>Plans, invoices, refunds</div>
+    <div class="card"><b>🔒 Security</b>Encryption, backups, SSO</div>
+    <div class="card"><b>⚙️ Setup</b>Regions, limits, API keys</div>
+  </div>
+  <div class="hint">Try asking: <em>"Can I get a refund?"</em> · <em>"Do you support SSO?"</em> · <em>"What's the API rate limit?"</em> · <em>"Do you sell pizza?"</em></div>
+</main>
+<script src="/static/widget.js" data-api="" data-title="Ask Acme Cloud"></script>
+</body>
+</html>
