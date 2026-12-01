@@ -1,12 +1,15 @@
 {
-  "setup": "35 questions (27 answerable, 8 unanswerable) over 2 documents / 23 chunks (60 words, 15 overlap), k=4. Vectors: memory, fastembed:BAAI/bge-small-en-v1.5. LLM: extractive. Guardrail: BM25 >= 0.2 (bm25 mode), cosine >= 0.625 (vector/hybrid).",
+  "setup": "41 questions (27 single-fact, 6 multi-hop, 8 unanswerable) over 2 documents / 23 chunks (60 words, 15 overlap), k=4. Vectors: memory, fastembed:BAAI/bge-small-en-v1.5. LLM: extractive. Guardrail: BM25 >= 0.2 (bm25 mode), cosine >= 0.625 (vector/hybrid/graph).",
   "results": {
     "bm25": {
-      "n_answerable": 27,
+      "n_answerable": 33,
       "n_unanswerable": 8,
+      "n_multihop": 6,
       "recall@1": 62.96296296296296,
       "recall@4": 74.07407407407408,
       "mrr": 0.6796737213403881,
+      "multihop_complete@4": 100.0,
+      "multihop_complete@2": 83.33333333333333,
       "by_type": {
         "lexical": {
           "recall@1": 100.0,
@@ -19,18 +22,21 @@
           "mrr": 0.4234126984126984
         }
       },
-      "answered_answerable": 85.18518518518519,
+      "answered_answerable": 87.87878787878788,
       "refused_unanswerable": 37.5,
-      "answer_accuracy": 54.285714285714285,
-      "latency_p50_ms": 0.02921400300692767,
-      "latency_p95_ms": 0.043571999412961304
+      "answer_accuracy": 60.97560975609756,
+      "latency_p50_ms": 0.030616996809840202,
+      "latency_p95_ms": 0.05429099837783724
     },
     "vector": {
-      "n_answerable": 27,
+      "n_answerable": 33,
       "n_unanswerable": 8,
+      "n_multihop": 6,
       "recall@1": 62.96296296296296,
       "recall@4": 88.88888888888889,
       "mrr": 0.7583774250440917,
+      "multihop_complete@4": 100.0,
+      "multihop_complete@2": 50.0,
       "by_type": {
         "lexical": {
           "recall@1": 83.33333333333333,
@@ -43,18 +49,21 @@
           "mrr": 0.6317460317460317
         }
       },
-      "answered_answerable": 92.5925925925926,
+      "answered_answerable": 93.93939393939394,
       "refused_unanswerable": 75.0,
-      "answer_accuracy": 62.857142857142854,
-      "latency_p50_ms": 4.59209899418056,
-      "latency_p95_ms": 7.835775992134586
+      "answer_accuracy": 65.85365853658537,
+      "latency_p50_ms": 4.486761012231,
+      "latency_p95_ms": 6.335136989946477
     },
     "hybrid": {
-      "n_answerable": 27,
+      "n_answerable": 33,
       "n_unanswerable": 8,
+      "n_multihop": 6,
       "recall@1": 70.37037037037037,
       "recall@4": 92.5925925925926,
       "mrr": 0.8046737213403881,
+      "multihop_complete@4": 100.0,
+      "multihop_complete@2": 100.0,
       "by_type": {
         "lexical": {
           "recall@1": 100.0,
@@ -67,18 +76,21 @@
           "mrr": 0.6484126984126984
         }
       },
-      "answered_answerable": 92.5925925925926,
+      "answered_answerable": 93.93939393939394,
       "refused_unanswerable": 75.0,
-      "answer_accuracy": 62.857142857142854,
-      "latency_p50_ms": 4.4269700010772794,
-      "latency_p95_ms": 5.602808989351615
+      "answer_accuracy": 68.29268292682927,
+      "latency_p50_ms": 4.483103999518789,
+      "latency_p95_ms": 6.151683002826758
     },
     "hybrid+rerank": {
-      "n_answerable": 27,
+      "n_answerable": 33,
       "n_unanswerable": 8,
+      "n_multihop": 6,
       "recall@1": 81.48148148148148,
       "recall@4": 96.29629629629629,
       "mrr": 0.8740740740740741,
+      "multihop_complete@4": 100.0,
+      "multihop_complete@2": 100.0,
       "by_type": {
         "lexical": {
           "recall@1": 100.0,
@@ -91,11 +103,11 @@
           "mrr": 0.7733333333333333
         }
       },
-      "answered_answerable": 88.88888888888889,
+      "answered_answerable": 90.9090909090909,
       "refused_unanswerable": 75.0,
-      "answer_accuracy": 62.857142857142854,
-      "latency_p50_ms": 222.66088699689135,
-      "latency_p95_ms": 256.2935129972175
+      "answer_accuracy": 65.85365853658537,
+      "latency_p50_ms": 221.11322000273503,
+      "latency_p95_ms": 252.17259299824946
     }
   }
 }

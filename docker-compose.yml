@@ -23,10 +23,22 @@ services:
       ADMIN_KEY: ${ADMIN_KEY:-change-me}
       ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      NEO4J_URL: bolt://neo4j:7687
+      NEO4J_PASSWORD: ${NEO4J_PASSWORD:-ragpassword}
     volumes: [ragdata:/data]
     depends_on:
       db: {condition: service_healthy}
 
+  # Optional GraphRAG backend: docker compose --profile graph up, then set RETRIEVER=graph
+  neo4j:
+    image: neo4j:5.26-community
+    profiles: [graph]
+    ports: ["7474:7474", "7687:7687"]
+    environment:
+      NEO4J_AUTH: neo4j/${NEO4J_PASSWORD:-ragpassword}
+    volumes: [neo4jdata:/data]
+
 volumes:
+  neo4jdata:
   pgdata:
   ragdata:

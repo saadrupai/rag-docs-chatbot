@@ -15,7 +15,7 @@ Upload your PDFs, docs or FAQs, then drop **one line of code** on your website. 
 - **Any AI provider:** Claude (Anthropic), OpenAI, or any OpenAI-compatible API (OpenRouter, Groq, Azure, local models).
 - **Works with no API key.** An offline extractive mode picks the best sentences from your docs, so you can demo it for free.
 - **Admin API** to upload, replace and delete documents (PDF, Markdown, TXT, CSV), protected by an admin key.
-- **Three retrieval modes:** BM25 keyword search (zero cost), vector search (**pgvector** with an HNSW index, or in-memory), and **hybrid** (BM25 + vectors fused with Reciprocal Rank Fusion), with optional **cross-encoder reranking**.
+- **Four retrieval modes:** BM25 keyword search (zero cost), vector search (**pgvector** with an HNSW index, or in-memory), **hybrid** (BM25 + vectors fused with Reciprocal Rank Fusion) with optional **cross-encoder reranking**, and **GraphRAG on Neo4j** (vector index + entity graph).
 - **Local embeddings, no API key:** `BAAI/bge-small-en-v1.5` via fastembed (ONNX, CPU). OpenAI embeddings are optional.
 - **Evaluation harness:** recall@k, MRR, guardrail precision, answer accuracy, LLM-as-judge faithfulness, latency and cost per query, plus a threshold sweep. See [Evaluation](#evaluation).
 
@@ -76,6 +76,9 @@ question → BM25 top 20 ─┐
 | `vector` | Embedding similarity (pgvector HNSW or in-memory) | Questions phrased differently from the docs |
 | `hybrid` | BM25 + vectors fused with RRF (rank-based, so no score normalisation) | Both; the recommended setting |
 | `hybrid` + `RERANK=1` | A cross-encoder re-scores the top 20 candidates | Highest precision, +~230 ms on CPU |
+| `graph` | Neo4j: vector index seeds candidates, then chunks linked to entities named in the question (plans, regions, protocols) are pulled in and boosted | Relationship-heavy data; see results below |
+
+GraphRAG stores `(:Document)-[:HAS_CHUNK]->(:Chunk)-[:MENTIONS]->(:Entity)` plus `(:Chunk)-[:NEXT]->(:Chunk)`. Entities are extracted offline (acronyms and capitalised phrases, filtered for sentence openers); entities mentioned in more than 40% of chunks, like the company name, are ignored when linking. Run it with `docker compose --profile graph up` and `RETRIEVER=graph`.
 
 Run hybrid search on Postgres + pgvector, fully local:
 
@@ -85,27 +88,31 @@ docker compose up --build        # app on :8000, Postgres 17 + pgvector
 
 ## Evaluation
 
-`eval/` holds 35 questions over two documents: 12 using the docs' exact wording, 15 paraphrased ("Can I get my money back?" for the refund policy), and 8 the docs can't answer, which must be refused.
+`eval/` holds 41 questions over two documents: 12 using the docs' exact wording, 15 paraphrased ("Can I get my money back?" for the refund policy), 6 multi-hop questions whose answer spans two sections ("What does the Pro plan cost and what is its API rate limit?"), and 8 the docs can't answer, which must be refused.
 
 ```bash
 python -m eval.run --sweep                                              # in-memory vectors
 python -m eval.run --store pgvector --dsn postgresql://rag:rag@localhost:5433/rag
+python -m eval.run --store pgvector --modes bm25,vector,hybrid,hybrid+rerank,graph   # + Neo4j
 LLM_PROVIDER=anthropic ANTHROPIC_API_KEY=... python -m eval.run --judge --price-in 3 --price-out 15
 ```
 
-Results with local `bge-small-en-v1.5` embeddings and pgvector (full report: [`eval/results/latest-pgvector-fastembed.md`](eval/results/latest-pgvector-fastembed.md)):
+Results with local `bge-small-en-v1.5` embeddings, pgvector and Neo4j (full report: [`eval/results/latest-pgvector-fastembed.md`](eval/results/latest-pgvector-fastembed.md)):
 
-| Retriever | Recall@1 | Recall@4 | MRR | Paraphrased Recall@1 | Off-topic refused | p50 retrieval |
-|---|---|---|---|---|---|---|
-| BM25 | 63% | 74% | 0.680 | 33% | 38% | <1 ms |
-| Vector (pgvector) | 63% | 89% | 0.758 | 47% | 75% | 6 ms |
-| Hybrid (RRF) | 70% | 93% | 0.805 | 47% | 75% | 6 ms |
-| Hybrid + rerank | **81%** | **96%** | **0.874** | **67%** | 75% | 238 ms |
+| Retriever | Recall@1 | Recall@4 | MRR | Paraphrased Recall@1 | Multi-hop, both facts in top 2 | Off-topic refused | p50 retrieval |
+|---|---|---|---|---|---|---|---|
+| BM25 | 63% | 74% | 0.680 | 33% | 83% | 38% | <1 ms |
+| Vector (pgvector) | 63% | 89% | 0.758 | 47% | 50% | 75% | 6 ms |
+| Hybrid (RRF) | 70% | 93% | 0.805 | 47% | **100%** | 75% | 7 ms |
+| Hybrid + rerank | **81%** | **96%** | **0.874** | **67%** | **100%** | 75% | 238 ms |
+| GraphRAG (Neo4j) | 63% | 89% | 0.758 | 47% | 67% | 75% | 12 ms |
 
 What the evals changed:
 - **The hybrid guardrail originally accepted any keyword match**, so "What is the weather in Frankfurt?" passed because a chunk lists the Frankfurt region. It now requires semantic evidence (cosine similarity), which raised off-topic refusals from 38% to 75%.
 - **The cosine threshold (0.625) comes from the sweep**, the value that best balances answering real questions against refusing off-topic ones.
 - **Reranking is a latency trade-off:** +11 points Recall@1 for ~230 ms per query, so it's opt-in.
+- **GraphRAG helps vector search on multi-hop questions (50% → 67%) but doesn't beat hybrid here.** Entity links pull in the second section a question needs ("Pro" links the price and the rate limit). A two-hop version (SSO → Enterprise → Enterprise support times) was tried and removed: in FAQ-style docs one chunk mentions every plan, so co-occurrence links almost everything. Graphs pay off on relationship-rich data such as service dependency maps; for flat documents, hybrid search is the better default.
+- **Neo4j rescales cosine similarity to [0, 1].** The first GraphRAG run refused no off-topic questions because the 0.625 threshold meant something else on that scale; scores are now converted back to raw cosine.
 
 The answer-accuracy column in the report uses the offline extractive mode, which matches words rather than understanding them. Run with an LLM key and `--judge` for real answer quality and faithfulness numbers. The set is small and the threshold is tuned on it, so treat the numbers as a regression check, not a benchmark.
 
@@ -124,7 +131,7 @@ It runs anywhere Docker runs: Render, Railway, Fly.io, AWS or a $5 VPS.
 pip install -r requirements-dev.txt && pytest
 ```
 
-The tests cover chunk overlap, retrieval accuracy, vector search and persistence, RRF fusion, reranking, the hybrid guardrail, refusing off-topic questions without calling the LLM, citations, upload authentication, file-type validation and the eval metrics. The pgvector test runs against a real database when `PGVECTOR_TEST_DSN` is set.
+The tests cover chunk overlap, retrieval accuracy, vector search and persistence, RRF fusion, reranking, GraphRAG entity extraction and search, the hybrid guardrail, refusing off-topic questions without calling the LLM, citations, upload authentication, file-type validation and the eval metrics. The pgvector and Neo4j tests run against real databases when `PGVECTOR_TEST_DSN` / `NEO4J_TEST_URL` are set.
 
 ## Want a chatbot like this for your business?
 

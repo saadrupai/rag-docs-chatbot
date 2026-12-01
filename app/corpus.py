@@ -2,9 +2,10 @@
 optional vector store kept in sync with it, and the retriever chosen by config.
 
 Config (environment):
-  RETRIEVER     bm25 (default) | vector | hybrid
+  RETRIEVER     bm25 (default) | vector | hybrid | graph (GraphRAG on Neo4j)
   VECTOR_STORE  memory (default) | pgvector
   DATABASE_URL  postgresql://... (for pgvector)
+  NEO4J_URL / NEO4J_USER / NEO4J_PASSWORD   (for graph)
   EMBEDDER      fastembed (default) | openai | hashing      (see embeddings.py)
   MIN_COSINE    guardrail threshold for vector/hybrid search (default 0.625, tuned with eval/)
   RERANK        1 to rerank hybrid candidates with a cross-encoder (default off)
@@ -21,7 +22,7 @@ from .embeddings import from_env as embedder_from_env
 from .hybrid import HybridRetriever
 from .index import BM25Index, Hit
 
-MODES = ("bm25", "vector", "hybrid")
+MODES = ("bm25", "vector", "hybrid", "graph")
 DEFAULT_MIN_COSINE = 0.625  # best balanced accuracy in eval/ with bge-small-en-v1.5
 
 
@@ -29,7 +30,7 @@ class Corpus:
     def __init__(self, data_dir: Path, mode: str = "bm25", vector_store: str = "memory",
                  dsn: str = "", embedder: Embedder | None = None,
                  min_cosine: float = DEFAULT_MIN_COSINE, bm25_min: float = 0.2,
-                 rerank: bool = False) -> None:
+                 rerank: bool = False, neo4j: tuple[str, str, str] | None = None) -> None:
         if mode not in MODES:
             raise ValueError(f"RETRIEVER must be one of {MODES}")
         self.data_dir, self.mode = Path(data_dir), mode
@@ -38,7 +39,12 @@ class Corpus:
         self.vector = None
         if mode != "bm25":
             embedder = embedder or embedder_from_env()
-            if vector_store == "pgvector":
+            if mode == "graph":
+                from .graph_index import Neo4jGraphIndex
+
+                url, user, password = neo4j or ("bolt://localhost:7687", "neo4j", "")
+                self.vector = Neo4jGraphIndex(url, user, password, embedder, min_cosine=min_cosine)
+            elif vector_store == "pgvector":
                 from .vector_index import PgVectorIndex
 
                 self.vector = PgVectorIndex(dsn, embedder, min_cosine=min_cosine)
@@ -55,7 +61,7 @@ class Corpus:
                 reranker = CrossEncoderReranker()
             self.retriever = HybridRetriever(self.bm25, self.vector, cosine_min=min_cosine, reranker=reranker)
         else:
-            self.retriever = self.vector if mode == "vector" else self.bm25
+            self.retriever = self.vector if mode in ("vector", "graph") else self.bm25
 
     @classmethod
     def from_env(cls, data_dir: Path) -> "Corpus":
@@ -64,7 +70,9 @@ class Corpus:
                    vector_store=os.getenv("VECTOR_STORE", "memory").lower(),
                    dsn=os.getenv("DATABASE_URL", ""),
                    min_cosine=float(os.getenv("MIN_COSINE", DEFAULT_MIN_COSINE)),
-                   rerank=os.getenv("RERANK", "") in ("1", "true", "yes"))
+                   rerank=os.getenv("RERANK", "") in ("1", "true", "yes"),
+                   neo4j=(os.getenv("NEO4J_URL", "bolt://localhost:7687"), os.getenv("NEO4J_USER", "neo4j"),
+                          os.getenv("NEO4J_PASSWORD", "")))
 
     @property
     def description(self) -> str:

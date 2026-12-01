@@ -8,3 +8,4 @@ numpy==2.5.5
 fastembed==0.9.1
 psycopg[binary]==3.3.9
 pgvector==0.5.1
+neo4j==6.4.1

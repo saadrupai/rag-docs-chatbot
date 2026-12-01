@@ -145,7 +145,7 @@ def test_corpus_syncs_vectors_from_bm25_and_persists(tmp_path, emb, chunks):
 
 def test_corpus_rejects_unknown_mode(tmp_path):
     with pytest.raises(ValueError):
-        Corpus(tmp_path, mode="graph")
+        Corpus(tmp_path, mode="magic")
 
 
 def test_api_runs_in_hybrid_mode(tmp_path, monkeypatch):

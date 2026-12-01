@@ -3,11 +3,13 @@
     python -m eval.run                                   # bm25 vs vector vs hybrid, in-memory vectors
     python -m eval.run --store pgvector --dsn postgresql://rag:rag@localhost:5433/rag
     python -m eval.run --sweep                           # calibrate guardrail thresholds
+    python -m eval.run --modes bm25,hybrid,graph         # GraphRAG on Neo4j (bolt://localhost:7687)
     LLM_PROVIDER=anthropic ANTHROPIC_API_KEY=... python -m eval.run --judge --price-in 3 --price-out 15
 
 Metrics
-  recall@1 / recall@k   share of answerable questions whose relevant chunk is ranked 1st / in the top k
+  recall@1 / recall@k   share of single-fact questions whose relevant chunk is ranked 1st / in the top k
   MRR                   mean reciprocal rank of the first relevant chunk (top 10)
+  multi-hop complete@k  share of multi-hop questions with EVERY needed chunk in the top k
   answered (answerable) guardrail lets answerable questions through (1 - false refusals)
   refused (unanswerable) guardrail blocks questions the docs don't cover
   answer accuracy       answerable: grounded and contains an expected fact; unanswerable: refused
@@ -52,6 +54,7 @@ class Case:
     question: str
     relevant: list[str]
     answer: list[str]
+    relevant_groups: list[list[str]] = field(default_factory=list)  # multi-hop: one phrase list per fact
 
     @property
     def answerable(self) -> bool:
@@ -65,6 +68,8 @@ class Row:
     confident: bool             # guardrail decision
     top_score: float            # strongest evidence score (bm25 or cosine), for threshold sweeps
     latency_ms: float
+    complete: bool = False      # multi-hop: every relevant group found in the top k
+    complete2: bool = False     # multi-hop: every relevant group found in the top 2 (the hard version)
     answer: str = ""
     grounded: bool = False
     correct: bool = False
@@ -108,6 +113,10 @@ def first_relevant_rank(hits: list[Hit], phrases: list[str]) -> int | None:
     return None
 
 
+def all_groups_found(hits: list[Hit], groups: list[list[str]]) -> bool:
+    return bool(groups) and all(first_relevant_rank(hits, g) is not None for g in groups)
+
+
 def run_mode(mode: str, retriever, cases: list[Case], llm, k: int, judge: bool) -> list[Row]:
     rag = RAG(retriever, llm, k=k)
     rows: list[Row] = []
@@ -116,8 +125,10 @@ def run_mode(mode: str, retriever, cases: list[Case], llm, k: int, judge: bool) 
         top10 = retriever.search(c.question, 10)
         latency = (time.perf_counter() - t0) * 1000
         hits = top10[:k]
-        row = Row(c, first_relevant_rank(top10, c.relevant) if c.answerable else None,
-                  rag.confident(hits), evidence_score(mode, hits), latency)
+        row = Row(c, first_relevant_rank(top10, c.relevant) if c.relevant else None,
+                  rag.confident(hits), evidence_score(mode, hits), latency,
+                  complete=all_groups_found(hits, c.relevant_groups),
+                  complete2=all_groups_found(top10[:2], c.relevant_groups))
 
         a = rag.ask(c.question)
         row.answer, row.grounded = a.text, a.grounded
@@ -141,6 +152,8 @@ def pct(xs: list[bool]) -> float:
 def summarize(rows: list[Row], k: int, price_in: float, price_out: float) -> dict:
     ans = [r for r in rows if r.case.answerable]
     una = [r for r in rows if not r.case.answerable]
+    single = [r for r in ans if r.case.relevant]          # one relevant chunk: recall@k, MRR
+    multi = [r for r in ans if r.case.relevant_groups]   # facts spread over several chunks
     lat = sorted(r.latency_ms for r in rows)
 
     def retrieval(sub: list[Row]) -> dict:
@@ -149,8 +162,10 @@ def summarize(rows: list[Row], k: int, price_in: float, price_out: float) -> dic
                 "mrr": statistics.mean([1 / r.rank if r.rank else 0.0 for r in sub]) if sub else 0.0}
 
     s = {
-        "n_answerable": len(ans), "n_unanswerable": len(una),
-        **retrieval(ans),
+        "n_answerable": len(ans), "n_unanswerable": len(una), "n_multihop": len(multi),
+        **retrieval(single),
+        f"multihop_complete@{k}": pct([r.complete for r in multi]),
+        "multihop_complete@2": pct([r.complete2 for r in multi]),
         "by_type": {t: retrieval([r for r in ans if r.case.type == t]) for t in ("lexical", "paraphrase")},
         "answered_answerable": pct([r.confident for r in ans]),
         "refused_unanswerable": pct([not r.confident for r in una]),
@@ -188,10 +203,10 @@ def sweep(rows: list[Row], lo: float, hi: float, step: float) -> tuple[float, li
 
 
 def fmt_table(results: dict, k: int) -> str:
-    cols = ["recall@1", f"recall@{k}", "mrr", "answered_answerable", "refused_unanswerable",
-            "answer_accuracy", "latency_p50_ms", "latency_p95_ms"]
-    names = ["Recall@1", f"Recall@{k}", "MRR", "Answered (answerable)", "Refused (unanswerable)",
-             "Answer accuracy", "p50 ms", "p95 ms"]
+    cols = ["recall@1", f"recall@{k}", "mrr", "multihop_complete@2", f"multihop_complete@{k}", "answered_answerable",
+            "refused_unanswerable", "answer_accuracy", "latency_p50_ms", "latency_p95_ms"]
+    names = ["Recall@1", f"Recall@{k}", "MRR", "Multi-hop complete@2", f"Multi-hop complete@{k}", "Answered (answerable)",
+             "Refused (unanswerable)", "Answer accuracy", "p50 ms", "p95 ms"]
     extra = [c for c in ("faithfulness", "avg_tokens_in", "avg_tokens_out", "avg_cost_usd")
              if any(c in r for r in results.values())]
     lines = ["| Retriever | " + " | ".join(names + extra) + " |",
@@ -225,6 +240,9 @@ def main() -> None:
     ap.add_argument("--store", choices=["memory", "pgvector"], default="memory")
     ap.add_argument("--dsn", default="postgresql://rag:rag@localhost:5433/rag")
     ap.add_argument("--embedder", choices=["fastembed", "hashing", "openai"], default="fastembed")
+    ap.add_argument("--neo4j-url", default="bolt://localhost:7687")
+    ap.add_argument("--neo4j-user", default="neo4j")
+    ap.add_argument("--neo4j-password", default="ragpassword")
     ap.add_argument("--chunk-words", type=int, default=60)
     ap.add_argument("--overlap", type=int, default=15)
     ap.add_argument("-k", type=int, default=4)
@@ -244,9 +262,10 @@ def main() -> None:
 
     bm25 = BM25Index()
     bm25.add(chunks)
-    vector = None
+    vector, emb = None, None
     if any(m != "bm25" for m in modes):
         emb = make_embedder(args.embedder)
+    if any(m not in ("bm25", "graph") for m in modes):
         if args.store == "pgvector":
             from app.vector_index import PgVectorIndex
 
@@ -269,6 +288,17 @@ def main() -> None:
 
             retrievers["hybrid+rerank"] = HybridRetriever(bm25, vector, cosine_min=args.min_cosine,
                                                           reranker=CrossEncoderReranker())
+    if "graph" in modes:
+        from app.graph_index import Neo4jGraphIndex
+
+        graph = Neo4jGraphIndex(args.neo4j_url, args.neo4j_user, args.neo4j_password, emb,
+                                min_cosine=args.min_cosine, label_prefix="Eval")
+        graph.drop()
+        t0 = time.perf_counter()
+        graph.add(chunks)
+        print(f"built Neo4j graph ({len(graph)} chunks, entities: {graph.entity_stats(8)}) "
+              f"in {time.perf_counter() - t0:.1f}s", file=sys.stderr)
+        retrievers["graph"] = graph
 
     results, all_rows = {}, {}
     for m in modes:
@@ -276,11 +306,14 @@ def main() -> None:
         all_rows[m] = rows
         results[m] = summarize(rows, args.k, args.price_in, args.price_out)
 
-    setup = (f"{len(cases)} questions ({sum(c.answerable for c in cases)} answerable, "
+    setup = (f"{len(cases)} questions ({sum(bool(c.relevant) for c in cases)} single-fact, "
+             f"{sum(bool(c.relevant_groups) for c in cases)} multi-hop, "
              f"{sum(not c.answerable for c in cases)} unanswerable) over {len(DOCS)} documents / "
              f"{len(chunks)} chunks ({args.chunk_words} words, {args.overlap} overlap), k={args.k}. "
-             f"Vectors: {args.store}" + (f", {vector.embedder.name}" if vector else "") +
-             f". LLM: {llm.name}. Guardrail: BM25 >= {args.bm25_min} (bm25 mode), cosine >= {args.min_cosine} (vector/hybrid).")
+             f"Vectors: {args.store}" + (f", {emb.name}" if emb else "")
+             + (", Neo4j GraphRAG" if "graph" in modes else "")
+             + f". LLM: {llm.name}. Guardrail: BM25 >= {args.bm25_min} (bm25 mode), "
+             f"cosine >= {args.min_cosine} (vector/hybrid/graph).")
     report = [f"# Eval results ({datetime.now(timezone.utc):%Y-%m-%d %H:%M} UTC)", "", setup, "",
               fmt_table(results, args.k)]
 
