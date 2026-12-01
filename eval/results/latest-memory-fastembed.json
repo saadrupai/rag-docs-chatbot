@@ -1,0 +1,101 @@
+{
+  "setup": "35 questions (27 answerable, 8 unanswerable) over 2 documents / 23 chunks (60 words, 15 overlap), k=4. Vectors: memory, fastembed:BAAI/bge-small-en-v1.5. LLM: extractive. Guardrail: BM25 >= 0.2 (bm25 mode), cosine >= 0.625 (vector/hybrid).",
+  "results": {
+    "bm25": {
+      "n_answerable": 27,
+      "n_unanswerable": 8,
+      "recall@1": 62.96296296296296,
+      "recall@4": 74.07407407407408,
+      "mrr": 0.6796737213403881,
+      "by_type": {
+        "lexical": {
+          "recall@1": 100.0,
+          "recall@4": 100.0,
+          "mrr": 1.0
+        },
+        "paraphrase": {
+          "recall@1": 33.333333333333336,
+          "recall@4": 53.333333333333336,
+          "mrr": 0.4234126984126984
+        }
+      },
+      "answered_answerable": 85.18518518518519,
+      "refused_unanswerable": 37.5,
+      "answer_accuracy": 54.285714285714285,
+      "latency_p50_ms": 0.02921400300692767,
+      "latency_p95_ms": 0.043571999412961304
+    },
+    "vector": {
+      "n_answerable": 27,
+      "n_unanswerable": 8,
+      "recall@1": 62.96296296296296,
+      "recall@4": 88.88888888888889,
+      "mrr": 0.7583774250440917,
+      "by_type": {
+        "lexical": {
+          "recall@1": 83.33333333333333,
+          "recall@4": 100.0,
+          "mrr": 0.9166666666666666
+        },
+        "paraphrase": {
+          "recall@1": 46.666666666666664,
+          "recall@4": 80.0,
+          "mrr": 0.6317460317460317
+        }
+      },
+      "answered_answerable": 92.5925925925926,
+      "refused_unanswerable": 75.0,
+      "answer_accuracy": 62.857142857142854,
+      "latency_p50_ms": 4.59209899418056,
+      "latency_p95_ms": 7.835775992134586
+    },
+    "hybrid": {
+      "n_answerable": 27,
+      "n_unanswerable": 8,
+      "recall@1": 70.37037037037037,
+      "recall@4": 92.5925925925926,
+      "mrr": 0.8046737213403881,
+      "by_type": {
+        "lexical": {
+          "recall@1": 100.0,
+          "recall@4": 100.0,
+          "mrr": 1.0
+        },
+        "paraphrase": {
+          "recall@1": 46.666666666666664,
+          "recall@4": 86.66666666666667,
+          "mrr": 0.6484126984126984
+        }
+      },
+      "answered_answerable": 92.5925925925926,
+      "refused_unanswerable": 75.0,
+      "answer_accuracy": 62.857142857142854,
+      "latency_p50_ms": 4.4269700010772794,
+      "latency_p95_ms": 5.602808989351615
+    },
+    "hybrid+rerank": {
+      "n_answerable": 27,
+      "n_unanswerable": 8,
+      "recall@1": 81.48148148148148,
+      "recall@4": 96.29629629629629,
+      "mrr": 0.8740740740740741,
+      "by_type": {
+        "lexical": {
+          "recall@1": 100.0,
+          "recall@4": 100.0,
+          "mrr": 1.0
+        },
+        "paraphrase": {
+          "recall@1": 66.66666666666667,
+          "recall@4": 93.33333333333333,
+          "mrr": 0.7733333333333333
+        }
+      },
+      "answered_answerable": 88.88888888888889,
+      "refused_unanswerable": 75.0,
+      "answer_accuracy": 62.857142857142854,
+      "latency_p50_ms": 222.66088699689135,
+      "latency_p95_ms": 256.2935129972175
+    }
+  }
+}

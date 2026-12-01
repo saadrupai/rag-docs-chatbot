@@ -1,0 +1,35 @@
+{"id": "lex-refund", "type": "lexical", "question": "What is the refund policy?", "relevant": ["full refund within 14 days"], "answer": ["14 days"]}
+{"id": "lex-pro-price", "type": "lexical", "question": "How much does the Pro plan cost?", "relevant": ["Pro plan costs $79"], "answer": ["$79"]}
+{"id": "lex-rate-limit", "type": "lexical", "question": "What is the API rate limit on Starter?", "relevant": ["100 requests per minute"], "answer": ["100 requests"]}
+{"id": "lex-sso", "type": "lexical", "question": "Is SSO available?", "relevant": ["Single sign-on (SSO) with SAML", "adds single sign-on (SSO)"], "answer": ["Enterprise"]}
+{"id": "lex-encryption", "type": "lexical", "question": "What encryption do you use for data at rest?", "relevant": ["AES-256"], "answer": ["AES-256"]}
+{"id": "lex-regions", "type": "lexical", "question": "Which regions can databases be deployed in?", "relevant": ["Frankfurt"], "answer": ["Frankfurt"]}
+{"id": "lex-rotate", "type": "lexical", "question": "How do I rotate an API key?", "relevant": ["rotate a key at any time"], "answer": ["24 hours"]}
+{"id": "lex-payment", "type": "lexical", "question": "What payment methods do you accept?", "relevant": ["Visa, Mastercard and American Express"], "answer": ["Visa"]}
+{"id": "lex-status", "type": "lexical", "question": "Where can I see system status?", "relevant": ["status.acme-cloud.example"], "answer": ["status.acme-cloud.example"]}
+{"id": "lex-migrate", "type": "lexical", "question": "Can you migrate my PostgreSQL database?", "relevant": ["import an existing PostgreSQL or MySQL"], "answer": ["PostgreSQL"]}
+{"id": "lex-support-pro", "type": "lexical", "question": "What is the support response time for Pro customers?", "relevant": ["8-hour response target"], "answer": ["8-hour"]}
+{"id": "lex-soc2", "type": "lexical", "question": "Is Acme Cloud SOC 2 certified?", "relevant": ["SOC 2 Type II"], "answer": ["SOC 2"]}
+{"id": "para-money-back", "type": "paraphrase", "question": "Can I get my money back if I'm not happy?", "relevant": ["full refund within 14 days"], "answer": ["14 days"]}
+{"id": "para-cheapest", "type": "paraphrase", "question": "What's the cheapest option and what does it include?", "relevant": ["Starter plan costs $19"], "answer": ["$19"]}
+{"id": "para-too-many-calls", "type": "paraphrase", "question": "What happens if my app sends too many calls to your API?", "relevant": ["HTTP 429"], "answer": ["429"]}
+{"id": "para-okta", "type": "paraphrase", "question": "Can my team log in with Okta?", "relevant": ["Single sign-on (SSO) with SAML", "adds single sign-on (SSO)"], "answer": ["Enterprise"]}
+{"id": "para-in-transit", "type": "paraphrase", "question": "Is my data protected when it travels over the network?", "relevant": ["TLS 1.3"], "answer": ["TLS 1.3"]}
+{"id": "para-europe", "type": "paraphrase", "question": "Do you have servers in Europe?", "relevant": ["EU West (Frankfurt)"], "answer": ["Frankfurt"]}
+{"id": "para-declined", "type": "paraphrase", "question": "My card was declined, will I lose my database?", "relevant": ["retry it three times", "suspended, not deleted"], "answer": ["suspended"]}
+{"id": "para-compensated", "type": "paraphrase", "question": "Will I be compensated if you go down?", "relevant": ["service credits"], "answer": ["service credits", "credits"]}
+{"id": "para-switchover", "type": "paraphrase", "question": "How long does switching over from my old database take?", "relevant": ["less than one minute of downtime"], "answer": ["one minute"]}
+{"id": "para-smaller-plan", "type": "paraphrase", "question": "If I move to a smaller plan, when does it apply?", "relevant": ["Downgrades take effect"], "answer": ["next billing cycle"]}
+{"id": "para-bill-copy", "type": "paraphrase", "question": "Where do I get a copy of my bill?", "relevant": ["download past invoices"], "answer": ["Invoices"]}
+{"id": "para-yearly", "type": "paraphrase", "question": "Is there a discount if I pay for the whole year?", "relevant": ["Annual billing gives a 20% discount"], "answer": ["20%"]}
+{"id": "para-3am", "type": "paraphrase", "question": "How quickly will someone help me at 3am if production is down?", "relevant": ["24/7 phone support"], "answer": ["1-hour", "24/7"]}
+{"id": "para-after-close", "type": "paraphrase", "question": "What happens to my data after I delete my account?", "relevant": ["permanently deleted after 30 days"], "answer": ["30 days"]}
+{"id": "para-bitcoin", "type": "paraphrase", "question": "Can I pay with Bitcoin?", "relevant": ["cryptocurrency"], "answer": ["cryptocurrency"]}
+{"id": "none-pizza", "type": "unanswerable", "question": "Do you sell pizza delivery?", "relevant": [], "answer": []}
+{"id": "none-trial", "type": "unanswerable", "question": "Do you offer a free trial?", "relevant": [], "answer": []}
+{"id": "none-ceo", "type": "unanswerable", "question": "Who is the CEO of Acme Cloud?", "relevant": [], "answer": []}
+{"id": "none-london", "type": "unanswerable", "question": "Do you have an office in London?", "relevant": [], "answer": []}
+{"id": "none-mobile", "type": "unanswerable", "question": "Is there a mobile app for iOS?", "relevant": [], "answer": []}
+{"id": "none-mongodb", "type": "unanswerable", "question": "Do you support MongoDB?", "relevant": [], "answer": []}
+{"id": "none-weather", "type": "unanswerable", "question": "What is the weather in Frankfurt today?", "relevant": [], "answer": []}
+{"id": "none-password", "type": "unanswerable", "question": "How do I reset my password?", "relevant": [], "answer": []}

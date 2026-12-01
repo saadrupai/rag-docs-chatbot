@@ -1,8 +1,9 @@
 """A small, dependency-free BM25 search index with JSON persistence.
 
-BM25 is a strong lexical baseline: no embedding API cost, no vector database,
-and it handles product names, error codes and exact terms very well. The
-``Retriever`` protocol lets you swap in embeddings (pgvector, etc.) later.
+BM25 is a strong lexical baseline: no embedding cost, and it handles product
+names, error codes and exact terms very well. It misses paraphrases ("money back"
+vs "refund"), which is where vector search (``vector_index``) and hybrid
+retrieval (``hybrid``) come in. All retrievers share the ``Retriever`` protocol.
 """
 
 from __future__ import annotations
@@ -12,7 +13,7 @@ import math
 import re
 import threading
 from collections import Counter
-from dataclasses import asdict, dataclass
+from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Protocol
 
@@ -42,10 +43,13 @@ def tokenize(text: str) -> list[str]:
 class Hit:
     chunk: Chunk
     score: float
+    meta: dict = field(default_factory=dict)  # e.g. per-retriever scores in hybrid search
 
 
 class Retriever(Protocol):
     def add(self, chunks: list[Chunk]) -> None: ...
+    def remove_doc(self, doc_id: str) -> int: ...
+    def doc_ids(self) -> list[str]: ...
     def search(self, query: str, k: int = 4) -> list[Hit]: ...
 
 
@@ -82,6 +86,10 @@ class BM25Index:
     def doc_ids(self) -> list[str]:
         return sorted({c.doc_id for c in self._chunks})
 
+    def chunks(self) -> list[Chunk]:
+        with self._lock:
+            return list(self._chunks)
+
     def search(self, query: str, k: int = 4) -> list[Hit]:
         terms = tokenize(query)
         with self._lock:
@@ -100,7 +108,7 @@ class BM25Index:
                     idf = math.log(1 + (n - self._df[t] + 0.5) / (self._df[t] + 0.5))
                     score += idf * f * (self.k1 + 1) / (f + self.k1 * (1 - self.b + self.b * dl / avgdl))
                 if score > 0:
-                    hits.append(Hit(chunk, score))
+                    hits.append(Hit(chunk, score, {"bm25": score}))
         hits.sort(key=lambda h: h.score, reverse=True)
         return hits[:k]
 

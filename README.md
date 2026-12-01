@@ -10,12 +10,14 @@ Upload your PDFs, docs or FAQs, then drop **one line of code** on your website. 
 
 - **Answers only from your content.** Retrieval-augmented generation (RAG) over your uploaded documents.
 - **Citations** on every answer (`[1]`, `[2]`), showing which source each sentence came from.
-- **Honest "I don't know".** A retrieval guardrail means the model is never even called when your docs don't cover the question, so it can't hallucinate an answer.
+- **Hallucination guardrail.** If retrieval finds no strong evidence, the model is never called and the bot says the docs don't cover it, so it can't make up an answer. The threshold is calibrated with the eval suite.
 - **Embeddable widget.** One `<script>` tag adds the chat bubble to any site (WordPress, Webflow, Shopify, React and so on).
 - **Any AI provider:** Claude (Anthropic), OpenAI, or any OpenAI-compatible API (OpenRouter, Groq, Azure, local models).
 - **Works with no API key.** An offline extractive mode picks the best sentences from your docs, so you can demo it for free.
 - **Admin API** to upload, replace and delete documents (PDF, Markdown, TXT, CSV), protected by an admin key.
-- **Lightweight.** BM25 retrieval with no vector database or embedding costs, behind a `Retriever` interface so you can swap in pgvector or embeddings later.
+- **Three retrieval modes:** BM25 keyword search (zero cost), vector search (**pgvector** with an HNSW index, or in-memory), and **hybrid** (BM25 + vectors fused with Reciprocal Rank Fusion), with optional **cross-encoder reranking**.
+- **Local embeddings, no API key:** `BAAI/bge-small-en-v1.5` via fastembed (ONNX, CPU). OpenAI embeddings are optional.
+- **Evaluation harness:** recall@k, MRR, guardrail precision, answer accuracy, LLM-as-judge faithfulness, latency and cost per query, plus a threshold sweep. See [Evaluation](#evaluation).
 
 ## Quick start
 
@@ -59,10 +61,53 @@ To use Claude or OpenAI, set `ANTHROPIC_API_KEY` or `OPENAI_API_KEY` (see `.env.
 ## How it works
 
 ```
-upload → extract text → split into overlapping chunks → BM25 index (persisted to disk)
-question → retrieve top chunks → guardrail (weak match? say "I don't know")
+upload → extract text → split into overlapping chunks → BM25 index (JSON) + embeddings (pgvector / memory)
+question → BM25 top 20 ─┐
+         → vector top 20 ┴→ Reciprocal Rank Fusion → (optional) cross-encoder rerank → top k
+         → guardrail: best cosine similarity below threshold? refuse without calling the LLM
          → LLM answers ONLY from numbered sources, citing [n] → answer + sources
 ```
+
+### Retrieval modes
+
+| `RETRIEVER` | How it works | Best for |
+|---|---|---|
+| `bm25` (default) | Keyword scoring, no embeddings | Exact terms, error codes, zero cost |
+| `vector` | Embedding similarity (pgvector HNSW or in-memory) | Questions phrased differently from the docs |
+| `hybrid` | BM25 + vectors fused with RRF (rank-based, so no score normalisation) | Both; the recommended setting |
+| `hybrid` + `RERANK=1` | A cross-encoder re-scores the top 20 candidates | Highest precision, +~230 ms on CPU |
+
+Run hybrid search on Postgres + pgvector, fully local:
+
+```bash
+docker compose up --build        # app on :8000, Postgres 17 + pgvector
+```
+
+## Evaluation
+
+`eval/` holds 35 questions over two documents: 12 using the docs' exact wording, 15 paraphrased ("Can I get my money back?" for the refund policy), and 8 the docs can't answer, which must be refused.
+
+```bash
+python -m eval.run --sweep                                              # in-memory vectors
+python -m eval.run --store pgvector --dsn postgresql://rag:rag@localhost:5433/rag
+LLM_PROVIDER=anthropic ANTHROPIC_API_KEY=... python -m eval.run --judge --price-in 3 --price-out 15
+```
+
+Results with local `bge-small-en-v1.5` embeddings and pgvector (full report: [`eval/results/latest-pgvector-fastembed.md`](eval/results/latest-pgvector-fastembed.md)):
+
+| Retriever | Recall@1 | Recall@4 | MRR | Paraphrased Recall@1 | Off-topic refused | p50 retrieval |
+|---|---|---|---|---|---|---|
+| BM25 | 63% | 74% | 0.680 | 33% | 38% | <1 ms |
+| Vector (pgvector) | 63% | 89% | 0.758 | 47% | 75% | 6 ms |
+| Hybrid (RRF) | 70% | 93% | 0.805 | 47% | 75% | 6 ms |
+| Hybrid + rerank | **81%** | **96%** | **0.874** | **67%** | 75% | 238 ms |
+
+What the evals changed:
+- **The hybrid guardrail originally accepted any keyword match**, so "What is the weather in Frankfurt?" passed because a chunk lists the Frankfurt region. It now requires semantic evidence (cosine similarity), which raised off-topic refusals from 38% to 75%.
+- **The cosine threshold (0.625) comes from the sweep**, the value that best balances answering real questions against refusing off-topic ones.
+- **Reranking is a latency trade-off:** +11 points Recall@1 for ~230 ms per query, so it's opt-in.
+
+The answer-accuracy column in the report uses the offline extractive mode, which matches words rather than understanding them. Run with an LLM key and `--judge` for real answer quality and faithfulness numbers. The set is small and the threshold is tuned on it, so treat the numbers as a regression check, not a benchmark.
 
 ## Deploy
 
@@ -79,7 +124,7 @@ It runs anywhere Docker runs: Render, Railway, Fly.io, AWS or a $5 VPS.
 pip install -r requirements-dev.txt && pytest
 ```
 
-The tests cover chunk overlap, retrieval accuracy on real questions, refusing off-topic questions without calling the LLM, citations, index persistence, upload authentication and file-type validation.
+The tests cover chunk overlap, retrieval accuracy, vector search and persistence, RRF fusion, reranking, the hybrid guardrail, refusing off-topic questions without calling the LLM, citations, upload authentication, file-type validation and the eval metrics. The pgvector test runs against a real database when `PGVECTOR_TEST_DSN` is set.
 
 ## Want a chatbot like this for your business?
 

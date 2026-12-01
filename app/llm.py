@@ -11,6 +11,9 @@ import httpx
 
 class LLM(Protocol):
     name: str
+    # Token counts from the most recent call: {"input": int, "output": int}. Used by eval/
+    # to report cost per query. Providers without usage data leave it empty.
+    last_usage: dict
 
     def complete(self, system: str, user: str) -> str: ...
 
@@ -20,6 +23,7 @@ class AnthropicLLM:
 
     def __init__(self, api_key: str, model: str) -> None:
         self.api_key, self.model = api_key, model
+        self.last_usage: dict = {}
 
     def complete(self, system: str, user: str) -> str:
         r = httpx.post(
@@ -30,7 +34,10 @@ class AnthropicLLM:
             timeout=60,
         )
         r.raise_for_status()
-        return "".join(b.get("text", "") for b in r.json()["content"] if b.get("type") == "text")
+        body = r.json()
+        u = body.get("usage", {})
+        self.last_usage = {"input": u.get("input_tokens", 0), "output": u.get("output_tokens", 0)}
+        return "".join(b.get("text", "") for b in body["content"] if b.get("type") == "text")
 
 
 class OpenAICompatLLM:
@@ -38,6 +45,7 @@ class OpenAICompatLLM:
 
     def __init__(self, api_key: str, model: str, base_url: str) -> None:
         self.api_key, self.model, self.base_url = api_key, model, base_url.rstrip("/")
+        self.last_usage: dict = {}
 
     def complete(self, system: str, user: str) -> str:
         r = httpx.post(
@@ -48,7 +56,10 @@ class OpenAICompatLLM:
             timeout=60,
         )
         r.raise_for_status()
-        return r.json()["choices"][0]["message"]["content"]
+        body = r.json()
+        u = body.get("usage", {})
+        self.last_usage = {"input": u.get("prompt_tokens", 0), "output": u.get("completion_tokens", 0)}
+        return body["choices"][0]["message"]["content"]
 
 
 class ExtractiveLLM:
@@ -56,6 +67,7 @@ class ExtractiveLLM:
     retrieved sources and returns them with citations. Runs fully offline."""
 
     name = "extractive"
+    last_usage: dict = {}
 
     def complete(self, system: str, user: str) -> str:
         import math

@@ -1,0 +1,32 @@
+# Hybrid retrieval (BM25 + pgvector) with a local embedding model. No API key needed.
+#   docker compose up --build
+services:
+  db:
+    image: pgvector/pgvector:pg17
+    environment:
+      POSTGRES_USER: rag
+      POSTGRES_PASSWORD: rag
+      POSTGRES_DB: rag
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U rag"]
+      interval: 2s
+      retries: 20
+
+  app:
+    build: .
+    ports: ["8000:8000"]
+    environment:
+      RETRIEVER: hybrid
+      VECTOR_STORE: pgvector
+      DATABASE_URL: postgresql://rag:rag@db:5432/rag
+      ADMIN_KEY: ${ADMIN_KEY:-change-me}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+    volumes: [ragdata:/data]
+    depends_on:
+      db: {condition: service_healthy}
+
+volumes:
+  pgdata:
+  ragdata:
